@@ -2,6 +2,38 @@
 
 By adding this XBlock to a course unit you can fetch grades from an external system for a corresponding problem(s) in Open edX and another system and grade users in Open edX based on what recieved from the external system.
 
+## Installation
+
+Tested on Open edX Teak (Python 3.11, Django 4.2) and Ulmo (Python 3.12, Django 5.2). The XBlock is not published
+on PyPI: install it from this repository, pinned to a release tag.
+
+### Install the package
+
+On a plain Open edX installation, install it into the Python environment of the LMS and Studio, then restart both:
+
+```sh
+pip install "git+https://github.com/dhis2-sre/xblock-grade-fetcher.git@v0.6.0"
+```
+
+With [Tutor](https://docs.tutor.edly.io/), add it to the image's extra requirements and rebuild:
+
+```sh
+tutor config save --append OPENEDX_EXTRA_PIP_REQUIREMENTS="git+https://github.com/dhis2-sre/xblock-grade-fetcher.git@v0.6.0"
+tutor images build openedx
+tutor local launch    # or: tutor k8s launch
+```
+
+On a hosted Open edX platform, ask the provider to install that requirement.
+
+To upgrade, change the tag (and with Tutor, remove the old entry from `OPENEDX_EXTRA_PIP_REQUIREMENTS` before adding
+the new one), then reinstall or rebuild as above.
+
+### Enable it in a course
+
+1. In Studio, open the course's **Settings > Advanced Settings** and add `"gradefetcher"` to **Advanced Module List**.
+2. In a unit, choose **Add New Component > Advanced > Grade Fetcher**.
+3. Click **Edit** and fill in the fields below.
+
 ## Fields
 1. Display Name: Title of the XBlock in the Studio
 2. Title: Title of the XBlock in the LMS (Title that appears to the students)
@@ -13,7 +45,7 @@ By adding this XBlock to a course unit you can fetch grades from an external sys
 8. Client Secret: OAuth2 Client Secret for Auth endpoint
 9. Authentication Username: Username for Auth endpoint
 10. Authentication Password: Password for Auth endpoint
-11. API Key: If the grader enpoint requieres an API key in the header as `X-API-Key` you should set this.
+11. API Key: If the grader enpoint requieres an API key in the header as `X-API-Key` you should set this. It is sent with or without an Authentication Endpoint.
 12. Grader Endpoint: The endpoint that will be called to fetch grades.
 13. Activity Identifier: The identifier of the problem in the external system. If you need to fetch grades for multiple problems you have to setup your system in a way to interpret this parameter as a range of problems. For example if the value is `4` your system can send back assignment 1 to 4 grades
 14. Activity Identifier parameter name: This is the parameter name that we wrap the activity identifier in.
@@ -71,6 +103,10 @@ The external system should return a JSON with the following structure:
 - If you made any changes in the translation files make sure to run `msgfmt text.po -o text.mo` locally in the `gradefetcher/translations/fr_CA/LC_MESSAGES/` folder or other languages folder to update the language files and after that push the changes to the branch.
 - Make a deployment via ansible using the ansible tag `install:app-requirements`.
 - Restart Open edX services on the server.
+
+# License
+
+MIT, see [LICENSE](LICENSE).
 
 # Changelog
 

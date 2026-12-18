@@ -3,7 +3,6 @@ import os
 import urllib.parse
 from operator import truediv
 
-import pkg_resources
 import requests
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
@@ -15,16 +14,21 @@ from xblock.fields import Integer, Scope, String
 
 try:
     from xblock.utils.resources import ResourceLoader
-except ModuleNotFoundError:  # For backward compatibility with releases older than Quince.
+except ModuleNotFoundError:
+    # For backward compatibility with releases older than Quince.
     from xblockutils.resources import ResourceLoader
 
 try:
     from xblock.utils.studio_editable import StudioEditableXBlockMixin
-except ModuleNotFoundError:  # For backward compatibility with releases older than Quince.
+except ModuleNotFoundError:
+    # For backward compatibility with releases older than Quince.
     from xblockutils.studio_editable import StudioEditableXBlockMixin
 
+
 # Make '_' a no-op so we can scrape strings
-_ = lambda text: text
+def _(text):
+    return text
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -329,8 +333,7 @@ class GradeFetcherXBlock(XBlock, StudioEditableXBlockMixin):
         """
         Gets the content of a resource
         """
-        resource_content = pkg_resources.resource_string(__name__, resource_path)
-        return resource_content.decode("utf8")
+        return self.loader.load_unicode(resource_path)
 
     def render_template(self, path, context=None):
         """
@@ -356,7 +359,6 @@ class GradeFetcherXBlock(XBlock, StudioEditableXBlockMixin):
             "reason": self.reason,
             "authentication_endpoint": self.authentication_endpoint,
             "grader_endpoint": self.grader_endpoint,
-            "extra_params": "&{}".format(Markup(self.extra_params)),
         }
         html = self.render_template("gradefetcher.html", context)
         frag = Fragment(html)
@@ -445,9 +447,6 @@ class GradeFetcherXBlock(XBlock, StudioEditableXBlockMixin):
                     grader_headers["Authorization"] = "Bearer {token}".format(
                         token=token
                     )
-                    # add api key in the headers if it's set in studio
-                    if self.api_key:
-                        grader_headers["x-api-key"] = self.api_key
                 else:
                     LOGGER.warning(
                         "Authentication endpoint is not a valid url: %s",
@@ -459,6 +458,9 @@ class GradeFetcherXBlock(XBlock, StudioEditableXBlockMixin):
                             "Authentication endpoint is not a valid url"
                         ),
                     }
+            # add api key in the headers if it's set in studio, with or without a token
+            if self.api_key:
+                grader_headers["x-api-key"] = self.api_key
             # 3. Make a call to the grader endpoint
             if self.http_method == "get":
                 query = {

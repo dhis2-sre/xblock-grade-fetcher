@@ -2,7 +2,7 @@ import json
 import unittest
 
 import django
-from mock import Mock
+from mock import Mock, patch
 from xblock.field_data import DictFieldData
 from xblock.test.tools import TestRuntime
 
@@ -132,6 +132,11 @@ class GradeFetcherHelperTests(unittest.TestCase):
         )
         assert self.block.get_settings() == self.settings_bucket
 
+    def test_load_resource(self):
+        css = self.block.load_resource("static/css/gradefetcher.css")
+        assert isinstance(css, str)
+        assert css.startswith("/* CSS for GradeFetcherXBlock */")
+
     def test_grade_user_no_proxies(self):
         self.block.get_settings = Mock(return_value={})
         assert self.block.get_settings() == {}
@@ -243,6 +248,70 @@ class GradeFetcherHelperTests(unittest.TestCase):
         result = block.grade_user(StubJSONRequest())
         assert result.json["status"] == "error"
         assert result.json["msg"] == "Grader endpoint is not a valid url"
+
+
+class GraderRequestTests(unittest.TestCase):
+    """Credentials grade_user sends to the grader, depending on the Studio settings"""
+
+    def setUp(self):
+        runtime = TestRuntime(
+            services={"field-data": DictFieldData({}), "i18n": StubI18n()}
+        )
+        self.block = GradeFetcherXBlock(runtime=runtime, scope_ids=None)
+        self.block.grader_endpoint = "https://grader.example.com/results"
+        self.block.get_settings = Mock(return_value={})
+        self.block.user_data = Mock(return_value={"email": "learner@example.com"})
+        self.block.runtime.publish = Mock()
+
+    def grade(self):
+        with patch("gradefetcher.gradefetcher.requests") as requests:
+            requests.post.return_value.json.return_value = {"access_token": "token"}
+            requests.get.return_value.status_code = 200
+            requests.get.return_value.json.return_value = {
+                "results": [{"grade": 1, "assignment_id": 1}]
+            }
+            response = self.block.grade_user(request_wrap())
+        assert response.json["grade"] == 100
+        return requests
+
+    def grader_headers(self, requests):
+        return requests.get.call_args.kwargs["headers"]
+
+    def test_api_key_is_sent_without_an_authentication_endpoint(self):
+        self.block.api_key = "my_api_key"
+        requests = self.grade()
+        requests.post.assert_not_called()
+        assert self.grader_headers(requests) == {
+            "Content-Type": "application/json",
+            "x-api-key": "my_api_key",
+        }
+
+    def test_token_and_api_key_are_sent_with_an_authentication_endpoint(self):
+        self.block.authentication_endpoint = "https://auth.example.com/token"
+        self.block.client_id = "my_client"
+        self.block.client_secret = "my_secret"
+        self.block.authentication_username = "my_username"
+        self.block.authentication_password = "my_password"
+        self.block.api_key = "my_api_key"
+        requests = self.grade()
+        requests.post.assert_called_once()
+        assert requests.post.call_args.args == ("https://auth.example.com/token",)
+        assert requests.post.call_args.kwargs["auth"] == ("my_client", "my_secret")
+        assert requests.post.call_args.kwargs["data"] == {
+            "grant_type": "password",
+            "username": "my_username",
+            "password": "my_password",
+        }
+        assert self.grader_headers(requests) == {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer token",
+            "x-api-key": "my_api_key",
+        }
+
+    def test_no_credentials_without_an_authentication_endpoint_or_api_key(self):
+        requests = self.grade()
+        requests.post.assert_not_called()
+        assert self.grader_headers(requests) == {"Content-Type": "application/json"}
 
 
 def request_wrap():
