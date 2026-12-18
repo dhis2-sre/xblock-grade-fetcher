@@ -26,12 +26,12 @@ def package_data(pkg, roots):
 
 setup(
     name='xblock-grade-fetcher',
-    version='0.5.0',
+    version='0.6.0',
     description='Grade Fetcher',
     long_description=long_description,
     long_description_content_type='text/markdown',
-    url='https://github.com/appsembler/xblock-grade-fetcher',
-    license='AGPL v3',
+    url='https://github.com/dhis2-sre/xblock-grade-fetcher',
+    license='MIT',
     author='appsembler',
     keywords='python edx gradefetcher xblock',
     packages=[
@@ -43,13 +43,13 @@ setup(
     classifiers=[
         'Development Status :: 4 - Beta',
         'Framework :: Django',
-        'Framework :: Django :: 3.2',
-        'Framework :: Django :: 4.0',
+        'Framework :: Django :: 4.2',
+        'Framework :: Django :: 5.2',
         'Intended Audience :: Developers',
-        'License :: OSI Approved :: MIT License',
         'Natural Language :: English',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.8',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
     ],
     entry_points={
         'xblock.v1': [
